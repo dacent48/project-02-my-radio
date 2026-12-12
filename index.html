@@ -1,0 +1,60 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Radio</title>
+</head>
+<body>
+    <h1>My Radio</h1>
+
+    <h2>Радиостанции</h2>
+
+    <select id="station-list"></select>
+
+    <p id="now-playing"></p>
+
+    <audio id="player" controls preload="none"></audio>
+
+    <div>
+        <button type="button" id="edit-station" disabled>
+            Редактировать
+        </button>
+
+        <button type="button" id="delete-station" disabled>
+            Удалить
+        </button>
+
+        <button type="button" id="favorite-station" disabled>
+            ★ Избранное / убрать
+        </button>
+
+        <button type="button" id="set-genre" disabled>
+            Задать жанр
+        </button>
+    </div>
+
+    <h2>Добавить радиостанцию</h2>
+
+    <form id="station-form">
+        <input id="station-name" placeholder="Название станции" required>
+        <input id="station-url" type="url" placeholder="URL аудиопотока" required>
+        <button type="submit">Добавить</button>
+    </form>
+
+    <h2>Импорт плейлиста</h2>
+    
+    <input type="file" id="playlist-file" accept=".m3u,.m3u8">
+    
+    <p id="import-status"></p>
+
+    <h2>Экспорт плейлиста</h2>
+
+    <button type="button" id="export-playlist">
+        Скачать плейлист
+    </button>
+
+    <script src="app.js"></script>
+</body>
+</html>
