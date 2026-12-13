@@ -1,60 +1,81 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
     <title>My Radio</title>
+    <link rel="icon" type="image/png" href="radio-icon.png">
+    <link rel="stylesheet" href="style.css?v=031">
 </head>
 <body>
-    <h1>My Radio</h1>
-
-    <h2>Радиостанции</h2>
-
-    <select id="station-list"></select>
-
-    <p id="now-playing"></p>
-
-    <audio id="player" controls preload="none"></audio>
-
-    <div>
-        <button type="button" id="edit-station" disabled>
-            Редактировать
-        </button>
-
-        <button type="button" id="delete-station" disabled>
-            Удалить
-        </button>
-
-        <button type="button" id="favorite-station" disabled>
-            ★ Избранное / убрать
-        </button>
-
-        <button type="button" id="set-genre" disabled>
-            Задать жанр
-        </button>
-    </div>
-
-    <h2>Добавить радиостанцию</h2>
-
-    <form id="station-form">
-        <input id="station-name" placeholder="Название станции" required>
-        <input id="station-url" type="url" placeholder="URL аудиопотока" required>
-        <button type="submit">Добавить</button>
-    </form>
-
-    <h2>Импорт плейлиста</h2>
-    
-    <input type="file" id="playlist-file" accept=".m3u,.m3u8">
-    
-    <p id="import-status"></p>
-
-    <h2>Экспорт плейлиста</h2>
-
-    <button type="button" id="export-playlist">
-        Скачать плейлист
-    </button>
-
-    <script src="app.js"></script>
+    <main class="library-shell">
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">ИНТЕРНЕТ-РАДИО</p>
+                <h1>My Radio</h1>
+                <p class="subtitle">Твоя музыкальная коллекция</p>
+            </div>
+            <span class="version">v0.5.0</span>
+        </header>
+        <section class="collection" aria-labelledby="collection-heading">
+            <div class="section-title">
+                <h2 id="collection-heading">Станции</h2>
+                <span id="station-count" class="counter"></span>
+            </div>
+            <label class="search-field">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5" stroke-linecap="round"/></svg>
+                <input id="station-search" type="search" placeholder="Название или жанр" aria-label="Поиск радиостанций">
+            </label>
+            <div class="filter-row" role="group" aria-label="Фильтр станций">
+                <button type="button" id="filter-all" class="filter" aria-pressed="true">Все</button>
+                <button type="button" id="filter-favorites" class="filter" aria-pressed="false">Избранное</button>
+                <div id="genre-filters" class="genre-filters"></div>
+            </div>
+            <select id="station-list" hidden aria-hidden="true" tabindex="-1"></select>
+            <div id="station-collection" class="station-collection"></div>
+        </section>
+        <div class="tools">
+            <details class="tool-panel">
+                <summary>Добавить радиостанцию</summary>
+                <form id="station-form">
+                    <label>Название<input id="station-name" placeholder="Например, L-Radio" required></label>
+                    <label>Адрес аудиопотока<input id="station-url" type="url" placeholder="https://…" required></label>
+                    <button type="submit" class="solid-button">Добавить</button>
+                </form>
+            </details>
+            <details class="tool-panel">
+                <summary>Импорт и экспорт плейлистов</summary>
+                <div class="playlist-tools">
+                    <label for="playlist-file">Импорт M3U / M3U8</label>
+                    <input type="file" id="playlist-file" accept=".m3u,.m3u8">
+                    <p id="import-status" role="status"></p>
+                    <button type="button" id="export-playlist" class="outline-button">Скачать плейлист</button>
+                </div>
+            </details>
+        </div>
+    </main>
+    <footer class="player-dock" aria-label="Плеер">
+        <div class="player-inner">
+            <div class="player-main">
+                <div class="player-art" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 10v4M7 7v10M12 3v18M17 7v10M21 10v4"/></svg></div>
+                <div class="player-info">
+                    <p id="player-status" class="playback-status" role="status">Выбери станцию</p>
+                    <p id="now-playing" class="playing-name">Пока ничего не играет</p>
+                    <p id="playing-genre" class="playing-genre"></p>
+                </div>
+                <button id="play-toggle" class="play-toggle" type="button" aria-label="Воспроизвести" disabled><span aria-hidden="true">▶</span></button>
+            </div>
+            <audio id="player" preload="none"></audio>
+            <div class="player-actions" aria-label="Управление выбранной станцией">
+                <button type="button" id="favorite-station" aria-pressed="false" disabled>☆ Избранное</button>
+                <button type="button" id="set-genre" disabled>Жанр</button>
+                <button type="button" id="edit-station" disabled>Изменить</button>
+                <button type="button" id="delete-station" disabled>Удалить</button>
+                <label class="volume-field">Громкость <input id="volume" aria-label="Громкость" type="range" min="0" max="1" step="0.05" value="1"></label>
+            </div>
+        </div>
+    </footer>
+    <script src="app.js?v=050"></script>
 </body>
 </html>

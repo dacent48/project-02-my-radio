@@ -1,2 +1,10 @@
 .DS_Store
-my-radio*.m3u8
+__pycache__/
+.venv/
+.env
+*.m3u8
+stations-candidates.json
+stations-candidates.m3u
+stations-check.csv
+stations-verified.m3u
+verify_stations.py

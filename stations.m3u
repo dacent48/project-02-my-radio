@@ -1,3 +1,76 @@
 #EXTM3U
-#EXTINF:-1,L-Radio — 256 кбит/с
+#EXTINF:-1,L-Radio - 256 кбит/с
+#MYRADIO:{"genre":"House / Клубная музыка","favorite":false}
 https://air.unmixed.ru/lradio256chelyabinsk
+#EXTINF:-1,Pirate Station
+#MYRADIO:{"genre":"Drum & Bass","favorite":true}
+https://radiorecord.hostingradio.ru/ps96.aacp
+#EXTINF:-1,Record Liquid Funk
+#MYRADIO:{"genre":"Drum & Bass","favorite":false}
+https://radiorecord.hostingradio.ru/liquidfunk96.aacp
+#EXTINF:-1,Record Neurofunk
+#MYRADIO:{"genre":"Drum & Bass","favorite":false}
+https://radiorecord.hostingradio.ru/neurofunk96.aacp
+#EXTINF:-1,Record Darkside
+#MYRADIO:{"genre":"Drum & Bass","favorite":false}
+https://radiorecord.hostingradio.ru/darkside96.aacp
+#EXTINF:-1,DNBRADIO
+#MYRADIO:{"genre":"Drum & Bass","favorite":false}
+https://azura.drmnbss.org/listen/dnbradio/radio.aac
+#EXTINF:-1,Record Deep
+#MYRADIO:{"genre":"House / Клубная музыка","favorite":false}
+https://radiorecord.hostingradio.ru/deep96.aacp
+#EXTINF:-1,DFM Deep
+#MYRADIO:{"genre":"House / Клубная музыка","favorite":false}
+https://dfm-dfmdeep.hostingradio.ru/dfmdeep96.aacp
+#EXTINF:-1,1.FM Deep House
+#MYRADIO:{"genre":"House / Клубная музыка","favorite":false}
+https://strm112.1.fm/deephouse_mobile_mp3
+#EXTINF:-1,1.FM Techno and Deep House
+#MYRADIO:{"genre":"House / Клубная музыка","favorite":true}
+https://strm112.1.fm/deeptech_mobile_mp3
+#EXTINF:-1,1.FM Chillout Lounge
+#MYRADIO:{"genre":"House / Клубная музыка","favorite":false}
+https://strm112.1.fm/chilloutlounge_mobile_mp3
+#EXTINF:-1,DFM Dancehall
+#MYRADIO:{"genre":"House / Клубная музыка","favorite":false}
+https://dfm-dancehall.hostingradio.ru/dancehall96.aacp
+#EXTINF:-1,1.FM Top Rap
+#MYRADIO:{"genre":"Hip-Hop / Rap","favorite":false}
+https://strm112.1.fm/jamz_mobile_mp3
+#EXTINF:-1,Record Rock
+#MYRADIO:{"genre":"Rock","favorite":false}
+https://radiorecord.hostingradio.ru/rock96.aacp
+#EXTINF:-1,Наше Радио
+#MYRADIO:{"genre":"Rock","favorite":false}
+https://nashe1.hostingradio.ru:18000/nashe-128.mp3
+#EXTINF:-1,Rock FM
+#MYRADIO:{"genre":"Rock","favorite":false}
+https://nashe1.hostingradio.ru:18000/rock-128.mp3
+#EXTINF:-1,Radio ULTRA
+#MYRADIO:{"genre":"Rock","favorite":false}
+https://nashe1.hostingradio.ru:18000/ultra-192.mp3
+#EXTINF:-1,Радио MAXIMUM
+#MYRADIO:{"genre":"Rock","favorite":false}
+https://maximum.hostingradio.ru/maximum96.aacp
+#EXTINF:-1,ROCKSTATION
+#MYRADIO:{"genre":"Rock","favorite":false}
+https://radio2.stream24.net:8130/live.mp3
+#EXTINF:-1,1.FM High Voltage
+#MYRADIO:{"genre":"Rock","favorite":false}
+https://strm112.1.fm/highvoltage_mobile_mp3
+#EXTINF:-1,Радио 7 — Музыка счастья
+#MYRADIO:{"genre":"Pop","favorite":false}
+https://hls-01-radio7-happiness.emgsound.ru/10/96/playlist.m3u8
+#EXTINF:-1,Радио 7 на семи холмах
+#MYRADIO:{"genre":"Pop","favorite":false}
+https://hls-01-radio7.emgsound.ru/13/96/playlist.m3u8
+#EXTINF:-1,Европа Плюс
+#MYRADIO:{"genre":"Pop","favorite":false}
+https://europaplus.hostingradio.ru:8014/europaplus320.mp3
+#EXTINF:-1,Дорожное радио
+#MYRADIO:{"genre":"Pop","favorite":false}
+https://hls-01-dorognoe.emgsound.ru/15/96/playlist.m3u8
+#EXTINF:-1,Радио Шоколад
+#MYRADIO:{"genre":"Pop","favorite":false}
+https://choco.hostingradio.ru:10010/fm
