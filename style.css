@@ -415,3 +415,35 @@ body {
 @media (min-width: 650px) {
     .filter-row { flex-wrap: wrap; overflow-x: visible; }
 }
+
+
+/* v0.6.0 — compact station navigation in the player. */
+.player-controls {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+}
+.player-controls .play-toggle {
+    width: 54px;
+}
+.station-skip {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 50%;
+}
+.station-skip:active:not(:disabled) {
+    background: var(--surface-hover);
+}
+@media (max-width: 480px) {
+    /* Give the name room without shrinking the touch targets. */
+    .player-main { gap: 8px; }
+    .player-art { display: none; }
+}

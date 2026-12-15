@@ -16,6 +16,8 @@ const filterAll = document.getElementById("filter-all");
 const filterFavorites = document.getElementById("filter-favorites");
 const genreFilters = document.getElementById("genre-filters");
 const playToggle = document.getElementById("play-toggle");
+const previousStationButton = document.getElementById("previous-station");
+const nextStationButton = document.getElementById("next-station");
 const playerStatus = document.getElementById("player-status");
 const playingGenre = document.getElementById("playing-genre");
 const favoriteButton = document.getElementById("favorite-station");
@@ -336,8 +338,14 @@ function updatePlayerDisplay() {
     updatePlayButton();
 }
 
+function canSwitchStation() {
+    return Boolean(selectedStation()) && stations.length > 1;
+}
+
 function updatePlayButton() {
     playToggle.disabled = !selectedStation();
+    previousStationButton.disabled = !canSwitchStation();
+    nextStationButton.disabled = !canSwitchStation();
     // Пока ожидаем сеть или повторную попытку, кнопка тоже отменяет воспроизведение.
     const wantsToPlay = Boolean(selectedStation()) && playbackRequested;
     playToggle.querySelector("span").textContent = wantsToPlay ? "Ⅱ" : "▶";
@@ -409,8 +417,9 @@ function setMediaAction(action, handler) {
     }
 }
 
-function switchMediaStation(direction) {
-    if (stations.length < 2 || !selectedStation()) return;
+// Обе пары кнопок переключают полную коллекцию, независимо от фильтров.
+function switchStation(direction) {
+    if (!canSwitchStation()) return;
     const current = Number(stationList.value);
     const next = (current + direction + stations.length) % stations.length;
     selectStation(next);
@@ -438,10 +447,10 @@ function syncMediaSession() {
     if (!mediaSessionActive && !playbackRequested) return;
     if (playbackRequested) mediaSessionActive = true;
 
-    const canNavigate = Boolean(station && stations.length > 1);
+    const canNavigate = canSwitchStation();
     if (canNavigate !== mediaNavigationEnabled) {
-        setMediaAction("previoustrack", canNavigate ? () => switchMediaStation(-1) : null);
-        setMediaAction("nexttrack", canNavigate ? () => switchMediaStation(1) : null);
+        setMediaAction("previoustrack", canNavigate ? () => switchStation(-1) : null);
+        setMediaAction("nexttrack", canNavigate ? () => switchStation(1) : null);
         mediaNavigationEnabled = canNavigate;
     }
 
@@ -570,6 +579,9 @@ function playCurrent() {
     retryCount = 0;
     connectStream(reload);
 }
+
+previousStationButton.addEventListener("click", () => switchStation(-1));
+nextStationButton.addEventListener("click", () => switchStation(1));
 
 playToggle.addEventListener("click", () => {
     if (playbackRequested) stopPlayback();

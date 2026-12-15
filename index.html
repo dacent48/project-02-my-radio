@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark">
     <title>My Radio</title>
     <link rel="icon" type="image/png" href="radio-icon.png">
-    <link rel="stylesheet" href="style.css?v=031">
+    <link rel="stylesheet" href="style.css?v=060">
 </head>
 <body>
     <main class="library-shell">
@@ -16,7 +16,7 @@
                 <h1>My Radio</h1>
                 <p class="subtitle">Твоя музыкальная коллекция</p>
             </div>
-            <span class="version">v0.5.0</span>
+            <span class="version">v0.6.0</span>
         </header>
         <section class="collection" aria-labelledby="collection-heading">
             <div class="section-title">
@@ -64,7 +64,15 @@
                     <p id="now-playing" class="playing-name">Пока ничего не играет</p>
                     <p id="playing-genre" class="playing-genre"></p>
                 </div>
-                <button id="play-toggle" class="play-toggle" type="button" aria-label="Воспроизвести" disabled><span aria-hidden="true">▶</span></button>
+                <div class="player-controls" role="group" aria-label="Воспроизведение и переключение станций">
+                    <button id="previous-station" class="station-skip" type="button" aria-label="Предыдущая станция" title="Предыдущая станция" disabled>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg>
+                    </button>
+                    <button id="play-toggle" class="play-toggle" type="button" aria-label="Воспроизвести" disabled><span aria-hidden="true">▶</span></button>
+                    <button id="next-station" class="station-skip" type="button" aria-label="Следующая станция" title="Следующая станция" disabled>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M16 5h2v14h-2zM5 5v14l10-7z"/></svg>
+                    </button>
+                </div>
             </div>
             <audio id="player" preload="none"></audio>
             <div class="player-actions" aria-label="Управление выбранной станцией">
@@ -76,6 +84,6 @@
             </div>
         </div>
     </footer>
-    <script src="app.js?v=050"></script>
+    <script src="app.js?v=060"></script>
 </body>
 </html>
