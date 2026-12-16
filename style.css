@@ -447,3 +447,60 @@ body {
     .player-main { gap: 8px; }
     .player-art { display: none; }
 }
+
+.library-views {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+}
+.library-views .filter {
+    min-height: 44px;
+    border-color: var(--border);
+}
+.catalog-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0;
+}
+.catalog-filters select {
+    min-height: 44px;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #222830;
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+}
+.catalog-status, .catalog-source {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 12px 0;
+}
+.catalog-source a { color: inherit; }
+.catalog-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 12px;
+}
+.catalog-row + .catalog-row { border-top: 1px solid rgba(255,255,255,.045); }
+.catalog-row .catalog-play {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+}
+.catalog-play .station-icon { font-size: 12px; }
+.catalog-save {
+    flex: 0 0 44px;
+    min-height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 20px;
+}
+.catalog-save[aria-disabled="true"] { opacity: .6; cursor: default; }
+.catalog-results { overflow: visible; }

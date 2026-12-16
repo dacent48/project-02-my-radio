@@ -2,6 +2,7 @@
 const STORAGE_KEY = "my-radio-stations";
 
 let stations = [];
+let previewStation = null;
 
 const player = document.getElementById("player");
 const stationList = document.getElementById("station-list");
@@ -165,6 +166,7 @@ function saveStations() {
 
 // Выбранная станция: значение скрытого списка — индекс в массиве.
 function selectedStation() {
+    if (previewStation) return previewStation;
     return stationList.value === "" ? null : stations[Number(stationList.value)];
 }
 
@@ -246,7 +248,7 @@ function renderCollection() {
             row.type = "button";
             row.className = "station-row";
             row.dataset.index = String(index);
-            row.setAttribute("aria-current", String(stationList.value === String(index)));
+            row.setAttribute("aria-current", String(!previewStation && stationList.value === String(index)));
 
             const icon = document.createElement("span");
             icon.className = "station-icon";
@@ -315,13 +317,6 @@ function renderStations() {
         stationList.value = selected;
     }
 
-    const isEmpty = stations.length === 0;
-    for (const id of [
-        "edit-station", "delete-station", "favorite-station", "set-genre"
-    ]) {
-        document.getElementById(id).disabled = isEmpty;
-    }
-
     updatePlayerDisplay();
     renderGenreFilters();
     renderCollection();
@@ -334,12 +329,19 @@ function updatePlayerDisplay() {
     playingGenre.textContent = station?.genre || "";
     favoriteButton.textContent = station?.favorite ? "★ Избранное" : "☆ Избранное";
     favoriteButton.setAttribute("aria-pressed", String(Boolean(station?.favorite)));
+    for (const id of ["edit-station", "delete-station", "favorite-station", "set-genre"]) {
+        const button = document.getElementById(id);
+        button.hidden = Boolean(previewStation);
+        button.disabled = !station || Boolean(previewStation);
+    }
+    document.getElementById("save-preview-station").hidden = !previewStation;
     if (!station) playerStatus.textContent = "Выбери станцию";
     updatePlayButton();
+    updateCatalogRows();
 }
 
 function canSwitchStation() {
-    return Boolean(selectedStation()) && stations.length > 1;
+    return !previewStation && Boolean(selectedStation()) && stations.length > 1;
 }
 
 function updatePlayButton() {
@@ -394,16 +396,20 @@ function selectStation(index) {
     const station = stations[index];
     if (!station) return;
 
+    previewStation = null;
+    stationList.value = index;
+    selectStream(station);
+}
+
+function selectStream(station) {
     if (player.getAttribute("src") !== station.url) {
         stopPlayback("Готово к воспроизведению", "idle");
         player.src = station.url;
     }
 
-    stationList.value = index;
     updatePlayerDisplay();
-
     for (const row of collection.querySelectorAll(".station-row")) {
-        row.setAttribute("aria-current", String(row.dataset.index === String(index)));
+        row.setAttribute("aria-current", String(!previewStation && row.dataset.index === stationList.value));
     }
 }
 
@@ -704,7 +710,9 @@ playlistFile.addEventListener("change", async () => {
         saveStations();
         renderStations();
 
-        if (wasEmpty) selectStation(0);
+        const previewIndex = previewStation ? stations.findIndex(item => item.url === previewStation.url) : -1;
+        if (previewIndex >= 0) selectStation(previewIndex);
+        else if (wasEmpty && !previewStation) selectStation(0);
 
         importStatus.textContent =
             `Добавлено: ${result.added}. ` +
@@ -894,9 +902,212 @@ document.getElementById("set-genre")
         renderStations();
     });
 
+// Каталог загружается при первом посещении и остаётся отдельно от личной коллекции.
+const collectionView = document.getElementById("collection-view");
+const catalogView = document.getElementById("catalog-view");
+const collectionTab = document.getElementById("show-collection");
+const catalogTab = document.getElementById("show-catalog");
+const catalogSearch = document.getElementById("catalog-search");
+const catalogCountry = document.getElementById("catalog-country");
+const catalogGenre = document.getElementById("catalog-genre");
+const catalogResults = document.getElementById("catalog-results");
+const catalogStatus = document.getElementById("catalog-status");
+const catalogMore = document.getElementById("catalog-more");
+const catalogRetry = document.getElementById("catalog-retry");
+const catalogPageSize = 30;
+const catalogNumber = new Intl.NumberFormat("ru");
+const catalogCollator = new Intl.Collator("ru", { sensitivity: "base" });
+const countryNames = typeof Intl.DisplayNames === "function"
+    ? new Intl.DisplayNames(["ru"], { type: "region", fallback: "none" })
+    : null;
+const countryAliases = {
+    GB: "UK Англия",
+    US: "USA США Америка"
+};
+let catalog = null;
+let loadingCatalog = false;
+let catalogVisibleCount = catalogPageSize;
+
+function catalogSearchText(text) {
+    return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+function setCatalogOptions(select, values) {
+    for (const [value, label] of [...values].sort((a, b) => catalogCollator.compare(a[1], b[1]))) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        select.appendChild(option);
+    }
+}
+
+async function loadCatalog() {
+    if (catalog || loadingCatalog) return;
+    loadingCatalog = true;
+    catalogRetry.hidden = true;
+    catalogStatus.textContent = "Загружаем каталог…";
+    try {
+        await collectionReady;
+        const response = await fetch("catalog.json?v=071");
+        if (!response.ok) throw new Error("Ошибка загрузки каталога");
+        const data = await response.json();
+        if (!Array.isArray(data.stations)) throw new Error("Некорректный каталог");
+
+        const entries = data.stations.flatMap(item => {
+            if (!item || !["name", "url", "country", "countryCode", "genre"].every(
+                key => typeof item[key] === "string" && item[key].trim()
+            ) || !/^[A-Z]{2}$/.test(item.countryCode)) return [];
+            const url = normalizeUrl(item.url);
+            if (!url?.startsWith("https://")) return [];
+            const countryLabel = countryNames?.of(item.countryCode) || item.country;
+            return [{
+                ...item, url, countryLabel,
+                searchText: catalogSearchText([
+                    item.name, countryLabel, item.country, countryAliases[item.countryCode], item.genre
+                ].join(" "))
+            }];
+        });
+        if (!entries.length) throw new Error("Пустой каталог");
+        setCatalogOptions(catalogCountry, new Map(entries.map(item => [item.countryCode, item.countryLabel])));
+        setCatalogOptions(catalogGenre, new Map(entries.map(item => [item.genre, item.genre])));
+        catalog = entries;
+        for (const control of [catalogSearch, catalogCountry, catalogGenre]) control.disabled = false;
+        renderCatalog();
+    } catch (error) {
+        console.error(error);
+        catalogStatus.textContent = "Каталог не загрузился.";
+        catalogRetry.hidden = false;
+    } finally {
+        loadingCatalog = false;
+    }
+}
+
+function showCatalog(show) {
+    collectionView.hidden = show;
+    catalogView.hidden = !show;
+    collectionTab.setAttribute("aria-pressed", String(!show));
+    catalogTab.setAttribute("aria-pressed", String(show));
+    if (show) loadCatalog();
+}
+
+function playCatalogStation(station) {
+    const index = stations.findIndex(item => item.url === station.url);
+    if (index >= 0) {
+        selectStation(index);
+    } else {
+        previewStation = station;
+        selectStream(station);
+    }
+    playCurrent();
+}
+
+function saveCatalogStation(station) {
+    if (!station) return;
+    const entry = { name: station.name, url: station.url, genre: station.genre };
+    if (!addStations([entry]).added) return;
+    try {
+        saveStations();
+    } catch (error) {
+        stations.pop();
+        console.error(error);
+        alert("Не удалось сохранить станцию в этом браузере.");
+        return;
+    }
+    renderStations();
+    if (previewStation?.url === entry.url) selectStation(stations.length - 1);
+}
+
+function updateCatalogRows() {
+    const saved = new Set(stations.map(station => station.url));
+    const selectedUrl = selectedStation()?.url;
+    for (const row of catalogResults.children) {
+        const url = row.dataset.url;
+        const play = row.firstElementChild;
+        const save = row.lastElementChild;
+        const isSaved = saved.has(url);
+        play.setAttribute("aria-current", String(url === selectedUrl));
+        save.textContent = isSaved ? "✓" : "+";
+        save.setAttribute("aria-disabled", String(isSaved));
+        const label = isSaved ? "В коллекции" : "Добавить в мою коллекцию";
+        save.setAttribute("aria-label", `${label}: ${row.dataset.name}`);
+        save.title = label;
+    }
+}
+
+function renderCatalog() {
+    if (!catalog) return;
+    const query = catalogSearchText(catalogSearch.value.trim()).split(/\s+/).filter(Boolean);
+    const country = catalogCountry.value;
+    const genre = catalogGenre.value;
+    const matches = catalog.filter(station => (!country || station.countryCode === country) &&
+        (!genre || station.genre === genre) && query.every(word => station.searchText.includes(word)));
+    const visible = matches.slice(0, catalogVisibleCount);
+    const rows = document.createDocumentFragment();
+
+    for (const station of visible) {
+        const row = document.createElement("div");
+        row.className = "catalog-row";
+        row.dataset.url = station.url;
+        row.dataset.name = station.name;
+
+        const play = document.createElement("button");
+        play.type = "button";
+        play.className = "station-row catalog-play";
+        play.setAttribute("aria-label", `Слушать ${station.name}, ${station.countryLabel}, ${station.genre}`);
+        play.addEventListener("click", () => playCatalogStation(station));
+
+        const marker = document.createElement("span");
+        marker.className = "station-icon";
+        marker.textContent = "▶";
+        marker.setAttribute("aria-hidden", "true");
+        const info = document.createElement("span");
+        info.className = "station-text";
+        const name = document.createElement("span");
+        name.className = "station-name";
+        name.textContent = station.name;
+        const detail = document.createElement("span");
+        detail.className = "station-genre";
+        detail.textContent = `${station.countryLabel} · ${station.genre}`;
+        info.append(name, detail);
+        play.append(marker, info);
+
+        const save = document.createElement("button");
+        save.type = "button";
+        save.className = "catalog-save";
+        save.addEventListener("click", () => saveCatalogStation(station));
+        row.append(play, save);
+        rows.appendChild(row);
+    }
+
+    catalogResults.replaceChildren(rows);
+    catalogResults.hidden = visible.length === 0;
+    catalogMore.hidden = visible.length >= matches.length;
+    catalogStatus.textContent = matches.length
+        ? `${catalogNumber.format(visible.length)} из ${catalogNumber.format(matches.length)}`
+        : "Нет станций по выбранным условиям.";
+    updateCatalogRows();
+}
+
+collectionTab.addEventListener("click", () => showCatalog(false));
+catalogTab.addEventListener("click", () => showCatalog(true));
+catalogRetry.addEventListener("click", loadCatalog);
+catalogSearch.addEventListener("input", resetCatalogResults);
+catalogCountry.addEventListener("change", resetCatalogResults);
+catalogGenre.addEventListener("change", resetCatalogResults);
+catalogMore.addEventListener("click", () => {
+    catalogVisibleCount += catalogPageSize;
+    renderCatalog();
+});
+function resetCatalogResults() {
+    catalogVisibleCount = catalogPageSize;
+    renderCatalog();
+}
+document.getElementById("save-preview-station").addEventListener("click", () => saveCatalogStation(previewStation));
+
 setupMediaSession();
 
-initialize().catch(error => {
+const collectionReady = initialize();
+collectionReady.catch(error => {
     console.error(error);
     alert(error.message);
 });
