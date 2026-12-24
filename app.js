@@ -2,6 +2,7 @@
 const STORAGE_KEY = "my-radio-stations";
 
 let stations = [];
+let collectionQueue = [];
 let previewStation = null;
 
 const player = document.getElementById("player");
@@ -218,7 +219,7 @@ function renderCollection() {
     const query = stationSearch.value.trim().toLowerCase();
     const groups = new Map();
     const favorites = [];
-    let visibleCount = 0;
+    collectionQueue = [];
 
     stations.forEach((station, index) => {
         const genre = genreOf(station);
@@ -226,7 +227,6 @@ function renderCollection() {
         if (selectedGenre !== null && genre !== selectedGenre) return;
         if (query && !`${station.name} ${genre}`.toLowerCase().includes(query)) return;
 
-        visibleCount++;
         if (station.favorite) {
             favorites.push({ station, index });
         } else {
@@ -246,6 +246,8 @@ function renderCollection() {
         group.appendChild(heading);
 
         for (const { station, index } of entries) {
+            // Очередь строится в том же порядке, что и строки на экране.
+            collectionQueue.push(station);
             const row = document.createElement("button");
             row.type = "button";
             row.className = "station-row";
@@ -291,7 +293,9 @@ function renderCollection() {
         for (const [genre, entries] of groups) addGroup(genre, entries);
     }
 
+    const visibleCount = collectionQueue.length;
     stationCount.textContent = `${visibleCount} из ${stations.length}`;
+    updatePlayButton();
 
     if (visibleCount === 0) {
         const empty = document.createElement("p");
@@ -319,9 +323,9 @@ function renderStations() {
         stationList.value = selected;
     }
 
-    updatePlayerDisplay();
     renderGenreFilters();
     renderCollection();
+    updatePlayerDisplay();
 }
 
 // Отображение информации о текущей станции
@@ -344,7 +348,7 @@ function updatePlayerDisplay() {
 
 // В каталоге очередь содержит все результаты, включая следующие страницы.
 function navigationQueue() {
-    return catalogView.hidden ? stations : catalogMatches;
+    return catalogView.hidden ? collectionQueue : catalogMatches;
 }
 
 function canSwitchStation() {
@@ -494,7 +498,8 @@ function switchStation(direction) {
         ? (direction > 0 ? 0 : queue.length - 1)
         : (current + direction + queue.length) % queue.length;
     if (catalogView.hidden) {
-        selectStation(next);
+        // Скрытый список по-прежнему использует индекс в исходной коллекции.
+        selectStation(stations.indexOf(queue[next]));
         playCurrent();
     } else {
         playCatalogStation(queue[next]);
