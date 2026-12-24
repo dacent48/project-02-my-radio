@@ -39,6 +39,8 @@ const STABLE_PLAYBACK_MS = 20000;
 
 // Media Session доступна не во всех браузерах.
 const mediaSession = "mediaSession" in navigator ? navigator.mediaSession : null;
+const audioSession = navigator.audioSession;
+let elementPauseTime = null;
 let mediaSessionActive = false;
 let mediaMetadataKey = null;
 let mediaPlaybackState = null;
@@ -340,8 +342,14 @@ function updatePlayerDisplay() {
     updateCatalogRows();
 }
 
+// В каталоге очередь содержит все результаты, включая следующие страницы.
+function navigationQueue() {
+    return catalogView.hidden ? stations : catalogMatches;
+}
+
 function canSwitchStation() {
-    return !previewStation && Boolean(selectedStation()) && stations.length > 1;
+    const queue = navigationQueue();
+    return queue.length > 1 || (queue.length === 1 && queue[0].url !== selectedStation()?.url);
 }
 
 function updatePlayButton() {
@@ -368,8 +376,9 @@ function clearPlaybackTimers() {
     watchdogTimer = null;
 }
 
-// Ручная остановка: отменяем даже отложенные попытки и старые Promise.
+// Остановка отменяет даже отложенные попытки и старые Promise.
 function stopPlayback(message = "На паузе", state = "paused") {
+    elementPauseTime = null;
     playbackRequested = false;
     playbackAttempt++;
     clearPlaybackTimers();
@@ -377,6 +386,58 @@ function stopPlayback(message = "На паузе", state = "paused") {
     healthySince = null;
     setPlaybackState(state, message);
     player.pause();
+}
+
+// Не запускаем эфир по таймеру после произвольной внешней паузы.
+// Только Audio Session может подтвердить временное прерывание.
+function holdForInterruption() {
+    if (audioSession?.state !== "interrupted") return false;
+    if (playbackState === "interrupted") return true;
+    playbackAttempt++;
+    clearPlaybackTimers();
+    healthySince = null;
+    setPlaybackState("interrupted", "Эфир прерван системой");
+    return true;
+}
+
+function syncAudioSession() {
+    // Событие pause у audio может немного опередить statechange.
+    // Для явных команд пользователя это окно не используется.
+    if (playbackState === "external-paused" && elementPauseTime !== null &&
+        audioSession.state === "interrupted" && performance.now() - elementPauseTime < 500) {
+        playbackRequested = true;
+        elementPauseTime = null;
+    }
+    if (!playbackRequested || holdForInterruption() || playbackState !== "interrupted") return;
+
+    // Если браузер уже возобновил эфир, сохраняем его подключение.
+    if (player.paused || player.error || player.ended) {
+        connectStream();
+    } else if (player.readyState >= 3) {
+        healthySince = Date.now();
+        setPlaybackState("playing", "В прямом эфире");
+    } else {
+        onBuffering();
+    }
+}
+
+function setupAudioSession() {
+    if (!audioSession?.addEventListener) return;
+    try {
+        audioSession.type = "playback";
+    } catch {
+        // Некоторые браузеры сами выбирают режим сеанса.
+    }
+    audioSession.addEventListener("statechange", syncAudioSession);
+    window.addEventListener("pageshow", syncAudioSession);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) syncAudioSession();
+    });
+}
+
+function handleExternalPause() {
+    if (playbackRequested && holdForInterruption()) return;
+    stopPlayback("На паузе", "external-paused");
 }
 
 function waitForNetwork() {
@@ -423,18 +484,26 @@ function setMediaAction(action, handler) {
     }
 }
 
-// Обе пары кнопок переключают полную коллекцию, независимо от фильтров.
+// При смене фильтра текущий эфир может оказаться вне новой очереди.
 function switchStation(direction) {
     if (!canSwitchStation()) return;
-    const current = Number(stationList.value);
-    const next = (current + direction + stations.length) % stations.length;
-    selectStation(next);
-    playCurrent();
+    const queue = navigationQueue();
+    const currentUrl = selectedStation()?.url;
+    const current = queue.findIndex(item => item.url === currentUrl);
+    const next = current < 0
+        ? (direction > 0 ? 0 : queue.length - 1)
+        : (current + direction + queue.length) % queue.length;
+    if (catalogView.hidden) {
+        selectStation(next);
+        playCurrent();
+    } else {
+        playCatalogStation(queue[next]);
+    }
 }
 
 function setupMediaSession() {
     setMediaAction("play", () => playCurrent());
-    setMediaAction("pause", () => stopPlayback());
+    setMediaAction("pause", handleExternalPause);
     setMediaAction("stop", () => stopPlayback());
 
     // Интернет-радио — прямой эфир, поэтому не добавляем перемотку аудио.
@@ -512,6 +581,7 @@ function armWatchdog() {
 
 function scheduleReconnect(immediately = false) {
     if (!playbackRequested || !selectedStation() || retryTimer !== null) return;
+    if (holdForInterruption()) return;
     if (navigator.onLine === false) {
         waitForNetwork();
         return;
@@ -546,6 +616,7 @@ function scheduleReconnect(immediately = false) {
 async function connectStream(reload = false) {
     const station = selectedStation();
     if (!station || !playbackRequested) return;
+    if (holdForInterruption()) return;
     if (navigator.onLine === false) {
         waitForNetwork();
         return;
@@ -595,11 +666,17 @@ playToggle.addEventListener("click", () => {
 });
 
 player.addEventListener("play", () => {
+    // В некоторых браузерах сам плеер возобновляет звук после системной паузы.
+    if (playbackState === "external-paused" && !player.paused && selectedStation()) {
+        playbackRequested = true;
+        elementPauseTime = null;
+        setPlaybackState("connecting", "Возобновляем эфир…");
+    }
     if (!playbackRequested) {
         player.pause();
         return;
     }
-    if (playbackState === "retry" || playbackState === "offline") return;
+    if (playbackState === "retry" || playbackState === "offline" || playbackState === "interrupted") return;
     if (playbackState !== "playing") armWatchdog();
     updatePlayButton();
 });
@@ -609,7 +686,7 @@ player.addEventListener("playing", () => {
         player.pause();
         return;
     }
-    if (playbackState === "retry" || playbackState === "offline") return;
+    if (playbackState === "retry" || playbackState === "offline" || playbackState === "interrupted") return;
     clearPlaybackTimers();
     if (healthySince === null) healthySince = Date.now();
     setPlaybackState("playing", "В прямом эфире");
@@ -617,6 +694,7 @@ player.addEventListener("playing", () => {
 
 function onBuffering() {
     if (!playbackRequested || playbackState === "retry" || playbackState === "offline") return;
+    if (holdForInterruption()) return;
     setPlaybackState("buffering", "Буферизация…");
     armWatchdog();
 }
@@ -627,11 +705,13 @@ player.addEventListener("stalled", () => {
 });
 
 player.addEventListener("pause", () => {
-    if (playbackRequested && playbackState === "playing" && player.paused) {
-        // Пауза со стороны системы не должна неожиданно запускать музыку снова.
+    if (playbackRequested && player.paused && ["playing", "buffering"].includes(playbackState)) {
         if (navigator.onLine === false) waitForNetwork();
         else if (player.error || player.ended) scheduleReconnect();
-        else stopPlayback();
+        else if (!holdForInterruption()) {
+            stopPlayback("На паузе", "external-paused");
+            elementPauseTime = performance.now();
+        }
     }
     updatePlayButton();
 });
@@ -925,6 +1005,7 @@ const countryAliases = {
     US: "USA США Америка"
 };
 let catalog = null;
+let catalogMatches = [];
 let loadingCatalog = false;
 let catalogVisibleCount = catalogPageSize;
 
@@ -987,6 +1068,7 @@ function showCatalog(show) {
     catalogView.hidden = !show;
     collectionTab.setAttribute("aria-pressed", String(!show));
     catalogTab.setAttribute("aria-pressed", String(show));
+    updatePlayButton();
     if (show) loadCatalog();
 }
 
@@ -1013,8 +1095,9 @@ function saveCatalogStation(station) {
         alert("Не удалось сохранить станцию в этом браузере.");
         return;
     }
+    const selectSaved = !selectedStation() || previewStation?.url === entry.url;
     renderStations();
-    if (previewStation?.url === entry.url) selectStation(stations.length - 1);
+    if (selectSaved) selectStation(stations.length - 1);
 }
 
 function updateCatalogRows() {
@@ -1039,9 +1122,9 @@ function renderCatalog() {
     const query = catalogSearchText(catalogSearch.value.trim()).split(/\s+/).filter(Boolean);
     const country = catalogCountry.value;
     const genre = catalogGenre.value;
-    const matches = catalog.filter(station => (!country || station.countryCode === country) &&
+    catalogMatches = catalog.filter(station => (!country || station.countryCode === country) &&
         (!genre || station.genre === genre) && query.every(word => station.searchText.includes(word)));
-    const visible = matches.slice(0, catalogVisibleCount);
+    const visible = catalogMatches.slice(0, catalogVisibleCount);
     const rows = document.createDocumentFragment();
 
     for (const station of visible) {
@@ -1081,11 +1164,12 @@ function renderCatalog() {
 
     catalogResults.replaceChildren(rows);
     catalogResults.hidden = visible.length === 0;
-    catalogMore.hidden = visible.length >= matches.length;
-    catalogStatus.textContent = matches.length
-        ? `${catalogNumber.format(visible.length)} из ${catalogNumber.format(matches.length)}`
+    catalogMore.hidden = visible.length >= catalogMatches.length;
+    catalogStatus.textContent = catalogMatches.length
+        ? `${catalogNumber.format(visible.length)} из ${catalogNumber.format(catalogMatches.length)}`
         : "Нет станций по выбранным условиям.";
     updateCatalogRows();
+    updatePlayButton();
 }
 
 collectionTab.addEventListener("click", () => showCatalog(false));
@@ -1104,6 +1188,7 @@ function resetCatalogResults() {
 }
 document.getElementById("save-preview-station").addEventListener("click", () => saveCatalogStation(previewStation));
 
+setupAudioSession();
 setupMediaSession();
 
 const collectionReady = initialize();
