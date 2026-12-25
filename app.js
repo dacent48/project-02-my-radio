@@ -328,12 +328,176 @@ function renderStations() {
     updatePlayerDisplay();
 }
 
+// В обоих режимах используется один и тот же audio и один набор кнопок.
+const panel = document.getElementById("player-panel");
+const dock = panel.parentElement;
+const library = document.querySelector("main");
+const expandPlayer = document.getElementById("expand-player");
+const collapsePlayer = document.getElementById("collapse-player");
+const moreActions = document.getElementById("more-actions");
+const stationMenu = document.getElementById("station-menu");
+const showQueue = document.getElementById("show-queue");
+const closeQueue = document.getElementById("close-queue");
+const sheet = document.getElementById("queue-sheet");
+const queueList = document.getElementById("queue-list");
+const nextName = document.getElementById("next-name");
+let renderedQueue = null;
+let highlighted = null;
+let libraryScroll = 0;
+
+// Шкала декоративная, у прямого эфира нет позиции перемотки.
+const ticks = document.getElementById("ticks");
+for (let i = 1; i < 64; i++) {
+    const tick = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    tick.setAttribute("d", "M200 34v13");
+    tick.setAttribute("transform", "rotate(" + (i * 360 / 64) + " 200 200)");
+    ticks.appendChild(tick);
+}
+
+function setMenu(open, focus = true) {
+    stationMenu.hidden = !open;
+    moreActions.setAttribute("aria-expanded", String(open));
+    if (focus) {
+        const target = open ? stationMenu.querySelector("button:not([hidden])") : moreActions;
+        target.focus({ preventScroll: true });
+    }
+}
+
+function setExpanded(open) {
+    if (open === panel.classList.contains("expanded")) return;
+    if (open) {
+        libraryScroll = window.scrollY;
+        dock.style.height = dock.offsetHeight + "px";
+        panel.setAttribute("aria-modal", "true");
+    } else {
+        setSheet(false, false);
+        dock.style.height = "";
+        panel.removeAttribute("aria-modal");
+    }
+    library.inert = open;
+    document.documentElement.classList.toggle("player-open", open);
+    panel.classList.toggle("expanded", open);
+    panel.setAttribute("role", open ? "dialog" : "group");
+    (open ? collapsePlayer : expandPlayer).focus({ preventScroll: true });
+    if (open) {
+        panel.scrollTop = 0;
+        updateQueueDisplay();
+    } else {
+        window.scrollTo(0, libraryScroll);
+    }
+}
+
+function setSheet(open, focus = true) {
+    sheet.hidden = !open;
+    showQueue.setAttribute("aria-expanded", String(open));
+    panel.classList.toggle("with-queue", open);
+    if (open) updateQueueDisplay(true);
+    if (focus) (open ? closeQueue : showQueue).focus({ preventScroll: true });
+}
+
+function updateQueueDisplay(reveal = false) {
+    if (!panel.classList.contains("expanded")) return;
+    const queue = navigationQueue();
+    const next = neighborStation(1);
+    nextName.textContent = next?.name || "";
+    nextName.parentElement.hidden = !next;
+
+    if (sheet.hidden) return;
+    // Состояния паузы и подключения не должны сбрасывать прокрутку списка.
+    if (renderedQueue !== queue) {
+        const hadFocus = queueList.contains(document.activeElement);
+        const rows = document.createDocumentFragment();
+        queue.forEach((station, index) => {
+            const row = document.createElement("button");
+            row.type = "button";
+            row.dataset.position = index;
+            const number = document.createElement("span");
+            number.className = "queue-number";
+            number.setAttribute("aria-hidden", "true");
+            number.textContent = String(index + 1).padStart(2, "0");
+            const name = document.createElement("span");
+            name.textContent = station.name;
+            row.append(number, name);
+            rows.appendChild(row);
+        });
+        if (!queue.length) {
+            const empty = document.createElement("p");
+            empty.textContent = "Список пуст. Сверни плеер и измени фильтры.";
+            rows.appendChild(empty);
+        }
+        queueList.replaceChildren(rows);
+        if (hadFocus) closeQueue.focus({ preventScroll: true });
+        queueList.scrollTop = 0;
+        renderedQueue = queue;
+        highlighted = null;
+    }
+    const url = selectedStation()?.url;
+    const index = queue.findIndex(item => item.url === url);
+    const current = queueList.children[index] || null;
+    if (current !== highlighted) {
+        highlighted?.removeAttribute("aria-current");
+        highlighted?.querySelector(".wave")?.remove();
+        highlighted = current;
+        if (current) {
+            current.setAttribute("aria-current", "true");
+            current.prepend(panel.querySelector(".station-face .wave").cloneNode(true));
+            reveal = true;
+        }
+    }
+    if (reveal && current) {
+        queueList.scrollTop = Math.max(0, current.offsetTop - (queueList.clientHeight - current.offsetHeight) / 2);
+    }
+}
+
+queueList.addEventListener("click", event => {
+    const row = event.target.closest("button[data-position]");
+    if (row) playQueueStation(navigationQueue()[Number(row.dataset.position)]);
+});
+showQueue.addEventListener("click", () => setSheet(true));
+closeQueue.addEventListener("click", () => setSheet(false));
+moreActions.addEventListener("click", () => setMenu(stationMenu.hidden));
+stationMenu.addEventListener("click", event => {
+    if (event.target.closest("button")) setMenu(false);
+}, true);
+document.addEventListener("click", event => {
+    if (stationMenu.hidden || event.target.closest("#station-menu, #more-actions")) return;
+    setMenu(false, false);
+    // Первое нажатие на свободное место закрывает открытое меню.
+    if (panel.contains(event.target) && !event.target.closest("button, label, input")) {
+        event.stopPropagation();
+    }
+}, true);
+document.addEventListener("focusin", event => {
+    if (!stationMenu.hidden && !event.target.closest(".station-tools")) setMenu(false, false);
+});
+
+// Всплытие клика позволяет обрабатывать и текст, и свободные места.
+// closest учитывает нажатия на вложенные SVG-иконки внутри кнопок.
+panel.addEventListener("click", event => {
+    if (panel.classList.contains("expanded")) return;
+    if (!event.target.closest("button, input, label, #station-menu")) setExpanded(true);
+});
+expandPlayer.addEventListener("click", () => setExpanded(true));
+collapsePlayer.addEventListener("click", () => setExpanded(false));
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (!stationMenu.hidden) setMenu(false);
+    else if (!sheet.hidden) setSheet(false);
+    else if (panel.classList.contains("expanded")) setExpanded(false);
+    else return;
+    event.preventDefault();
+});
+
 // Отображение информации о текущей станции
 function updatePlayerDisplay() {
     const station = selectedStation();
     nowPlaying.textContent = station ? station.name : "Пока ничего не играет";
     playingGenre.textContent = station?.genre || "";
-    favoriteButton.textContent = station?.favorite ? "★ Избранное" : "☆ Избранное";
+    nowPlaying.title = station?.name || "";
+    nowPlaying.classList.toggle("long-name", nowPlaying.textContent.length > 16);
+    moreActions.disabled = !station;
+    if (!stationMenu.hidden) setMenu(false, false);
+    favoriteButton.title = station?.favorite ? "Убрать из избранного" : "Добавить в избранное";
     favoriteButton.setAttribute("aria-pressed", String(Boolean(station?.favorite)));
     for (const id of ["edit-station", "delete-station", "favorite-station", "set-genre"]) {
         const button = document.getElementById(id);
@@ -341,7 +505,11 @@ function updatePlayerDisplay() {
         button.disabled = !station || Boolean(previewStation);
     }
     document.getElementById("save-preview-station").hidden = !previewStation;
-    if (!station) playerStatus.textContent = "Выбери станцию";
+    if (!station) {
+        if (panel.classList.contains("expanded")) collapsePlayer.focus({ preventScroll: true });
+        playerStatus.title = "";
+        playerStatus.textContent = "Нет станций";
+    }
     updatePlayButton();
     updateCatalogRows();
 }
@@ -362,14 +530,21 @@ function updatePlayButton() {
     nextStationButton.disabled = !canSwitchStation();
     // Пока ожидаем сеть или повторную попытку, кнопка тоже отменяет воспроизведение.
     const wantsToPlay = Boolean(selectedStation()) && playbackRequested;
-    playToggle.querySelector("span").textContent = wantsToPlay ? "Ⅱ" : "▶";
+    playToggle.dataset.playing = String(wantsToPlay);
     playToggle.setAttribute("aria-label", wantsToPlay ? "Пауза" : "Воспроизвести");
+    updateQueueDisplay();
     syncMediaSession();
 }
 
 function setPlaybackState(state, message) {
     playbackState = state;
-    playerStatus.textContent = message;
+    panel.dataset.state = state;
+    const brief = {
+        playing: "В эфире", idle: "Готово", interrupted: "Эфир прерван",
+        retry: "Повторяем…", offline: "Нет сети", failed: "Нажми ▶"
+    };
+    playerStatus.title = message;
+    playerStatus.textContent = brief[state] || message;
     updatePlayButton();
 }
 
@@ -489,20 +664,29 @@ function setMediaAction(action, handler) {
 }
 
 // При смене фильтра текущий эфир может оказаться вне новой очереди.
-function switchStation(direction) {
-    if (!canSwitchStation()) return;
+function neighborStation(direction) {
+    if (!canSwitchStation()) return null;
     const queue = navigationQueue();
     const currentUrl = selectedStation()?.url;
     const current = queue.findIndex(item => item.url === currentUrl);
     const next = current < 0
         ? (direction > 0 ? 0 : queue.length - 1)
         : (current + direction + queue.length) % queue.length;
+    return queue[next];
+}
+
+function switchStation(direction) {
+    playQueueStation(neighborStation(direction));
+}
+
+function playQueueStation(station) {
+    if (!station) return;
     if (catalogView.hidden) {
         // Скрытый список по-прежнему использует индекс в исходной коллекции.
-        selectStation(stations.indexOf(queue[next]));
+        selectStation(stations.indexOf(station));
         playCurrent();
     } else {
-        playCatalogStation(queue[next]);
+        playCatalogStation(station);
     }
 }
 
@@ -913,11 +1097,7 @@ document.getElementById("edit-station")
         saveStations();
         renderStations();
 
-        if (urlChanged) {
-            selectStation(index);
-        } else {
-            nowPlaying.textContent = stations[index].name;
-        }
+        if (urlChanged) selectStation(index);
     });
 
 
@@ -935,13 +1115,14 @@ document.getElementById("delete-station")
 
         stopPlayback("Готово к воспроизведению", "idle");
 
+        const following = catalogView.hidden ? neighborStation(1) : null;
         stations.splice(index, 1);
 
         saveStations();
         renderStations();
 
         if (stations.length > 0) {
-            selectStation(Math.min(index, stations.length - 1));
+            selectStation(following ? stations.indexOf(following) : Math.min(index, stations.length - 1));
         } else {
             playbackAttempt++;
             player.removeAttribute("src");

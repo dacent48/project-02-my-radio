@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark">
     <title>My Radio</title>
     <link rel="icon" type="image/png" href="radio-icon.png">
-    <link rel="stylesheet" href="style.css?v=070">
+    <link rel="stylesheet" href="style.css?v=080">
 </head>
 <body>
     <main class="library-shell">
@@ -16,7 +16,7 @@
                 <h1>My Radio</h1>
                 <p class="subtitle">Твоя музыкальная коллекция</p>
             </div>
-            <span class="version">v0.7.3</span>
+            <span class="version">v0.8.0</span>
         </header>
         <nav class="library-views" aria-label="Разделы радио">
             <button type="button" class="filter" id="show-collection" aria-pressed="true" aria-controls="collection-view">Моя коллекция</button>
@@ -75,36 +75,90 @@
             <p class="catalog-source">Данные каталога — <a href="https://www.radio-browser.info/" target="_blank" rel="noopener noreferrer">Radio Browser</a></p>
         </section>
     </main>
-    <footer class="player-dock" aria-label="Плеер">
-        <div class="player-inner">
-            <div class="player-main">
-                <div class="player-art" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 10v4M7 7v10M12 3v18M17 7v10M21 10v4"/></svg></div>
-                <div class="player-info">
-                    <p id="player-status" class="playback-status" role="status">Выбери станцию</p>
-                    <p id="now-playing" class="playing-name">Пока ничего не играет</p>
-                    <p id="playing-genre" class="playing-genre"></p>
-                </div>
-                <div class="player-controls" role="group" aria-label="Воспроизведение и переключение станций">
-                    <button id="previous-station" class="station-skip" type="button" aria-label="Предыдущая станция" title="Предыдущая станция" disabled>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg>
+    <audio id="player" preload="none"></audio>
+    <footer class="player-dock" aria-label="Радиоплеер">
+        <div id="player-panel" aria-label="Плеер My Radio" role="group">
+            <div class="player-layout">
+                <div class="player-header">
+                    <button id="collapse-player" aria-label="Свернуть плеер" class="glass-button">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
                     </button>
-                    <button id="play-toggle" class="play-toggle" type="button" aria-label="Воспроизвести" disabled><span aria-hidden="true">▶</span></button>
-                    <button id="next-station" class="station-skip" type="button" aria-label="Следующая станция" title="Следующая станция" disabled>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M16 5h2v14h-2zM5 5v14l10-7z"/></svg>
+                    <strong>My Radio</strong>
+                    <div class="station-tools">
+                        <button id="favorite-station" aria-label="Избранное" aria-pressed="false" disabled>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.1 6.6 7.3 1-5.3 5.2 1.3 7.2-6.4-3.5L5.6 22l1.3-7.2-5.3-5.2 7.3-1Z"/></svg>
+                        </button>
+                        <button id="more-actions" aria-label="Действия со станцией" aria-controls="station-menu" aria-expanded="false" disabled>
+                            <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="3" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="21" cy="12" r="2"/></svg>
+                        </button>
+                        <div id="station-menu" role="group" aria-label="Действия со станцией" hidden>
+                            <button id="edit-station" disabled>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 21 5-1 13-13a3 3 0 0 0-4-4L4 16zM15 5l4 4"/></svg>
+                                Изменить станцию
+                            </button>
+                            <button id="set-genre" disabled>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3h7a2 2 0 0 1 2 2v7l-9 9a2 2 0 0 1-3 0l-6-6a2 2 0 0 1 0-3Z"/><circle cx="16" cy="8" r="1.25"/></svg>
+                                Изменить жанр
+                            </button>
+                            <button id="delete-station" disabled>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1.4 15h11.2L19 6M10 10v7m4-7v7"/></svg>
+                                Удалить станцию
+                            </button>
+                            <button id="save-preview-station" hidden>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+                                Добавить в коллекцию
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="station-face">
+                    <svg class="wave" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M7 7v10M12 3v18M17 7v10M22 10v4"/></svg>
+                    <svg id="dial" viewBox="0 0 400 400" aria-hidden="true">
+                        <g id="ticks"></g>
+                        <path d="M200 19V54" stroke-width="9"/>
+                    </svg>
+                    <div class="player-info">
+                        <p id="player-status" role="status">Выбери станцию</p>
+                        <p id="now-playing">Пока ничего не играет</p>
+                        <p id="playing-genre"></p>
+                    </div>
+                </div>
+                <button id="expand-player" aria-label="Развернуть плеер" aria-haspopup="dialog">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg>
+                </button>
+                <div class="player-controls" role="group" aria-label="Воспроизведение">
+                    <button id="previous-station" aria-label="Предыдущая станция" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16M21 4 9 12l12 8Z"/></svg>
+                    </button>
+                    <button id="play-toggle" aria-label="Воспроизвести" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.7v16.6L20 12Z"/></svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4v16m9-16v16"/></svg>
+                    </button>
+                    <button id="next-station" aria-label="Следующая станция" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v16M3 4l12 8-12 8Z"/></svg>
                     </button>
                 </div>
-            </div>
-            <audio id="player" preload="none"></audio>
-            <div class="player-actions" aria-label="Управление выбранной станцией">
-                <button type="button" id="favorite-station" aria-pressed="false" disabled>☆ Избранное</button>
-                <button type="button" id="set-genre" disabled>Жанр</button>
-                <button type="button" id="edit-station" disabled>Изменить</button>
-                <button type="button" id="delete-station" disabled>Удалить</button>
-                <button type="button" id="save-preview-station" hidden>+ В мою коллекцию</button>
-                <label class="volume-field">Громкость <input id="volume" aria-label="Громкость" type="range" min="0" max="1" step="0.05" value="1"></label>
+                <label class="volume-field">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg>
+                    <input id="volume" aria-label="Громкость" type="range" min="0" max="1" step="0.05" value="1">
+                </label>
+                <div class="next-up"><span>Далее</span><strong id="next-name"></strong></div>
+                <button id="show-queue" class="glass-button" aria-expanded="false" aria-controls="queue-sheet">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h14M8 12h14M8 19h14M2 5h.1M2 12h.1M2 19h.1"/></svg>
+                    Станции
+                </button>
+                <section id="queue-sheet" aria-labelledby="queue-title" hidden>
+                    <div class="sheet-heading">
+                        <h2 id="queue-title">Станции</h2>
+                        <button class="glass-button" id="close-queue" aria-label="Закрыть список станций">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+                        </button>
+                    </div>
+                    <div id="queue-list"></div>
+                </section>
             </div>
         </div>
     </footer>
-    <script src="app.js?v=073"></script>
+    <script src="app.js?v=080"></script>
 </body>
 </html>
