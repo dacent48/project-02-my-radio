@@ -614,11 +614,6 @@ function setupAudioSession() {
     });
 }
 
-function handleExternalPause() {
-    if (playbackRequested && holdForInterruption()) return;
-    stopPlayback("На паузе", "external-paused");
-}
-
 function waitForNetwork() {
     if (!playbackRequested) return;
     playbackAttempt++;
@@ -692,7 +687,9 @@ function playQueueStation(station) {
 
 function setupMediaSession() {
     setMediaAction("play", () => playCurrent());
-    setMediaAction("pause", handleExternalPause);
+    // Явная команда «Пауза» отменяет автовозврат даже во время прерывания.
+    // Событие pause самого audio обрабатывается отдельно ниже.
+    setMediaAction("pause", () => stopPlayback());
     setMediaAction("stop", () => stopPlayback());
 
     // Интернет-радио — прямой эфир, поэтому не добавляем перемотку аудио.
